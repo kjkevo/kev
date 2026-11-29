@@ -51,7 +51,7 @@ export default function BingoLandingClient() {
         <h1 className="text-5xl sm:text-6xl font-black tracking-tight">Bingo</h1>
         {season?.username && (
           <p className="text-sm text-indigo-200">
-            Your name this month: <span className="font-bold text-white">{season.username}</span>
+            Username: <span className="font-bold text-white">{season.username}</span>
           </p>
         )}
         <LevelChip bar />
