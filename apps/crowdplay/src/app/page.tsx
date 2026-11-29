@@ -14,7 +14,8 @@ const GAMES = [
 export default function Home() {
   return (
     <main className="min-h-screen flex flex-col items-center justify-center gap-5 bg-gradient-to-b from-indigo-950 via-purple-950 to-black text-white px-4 py-8 text-center">
-      <div>
+      <div className="flex flex-col items-center">
+        <img src="/slimpse-logo.png" alt="" width={192} height={208} className="w-20 sm:w-28 h-auto mb-2 drop-shadow-[0_0_24px_rgba(168,85,247,0.45)]" />
         <h1 className="text-4xl sm:text-6xl font-black tracking-tight">
           Slim<span className="text-amber-400">pse</span>
         </h1>
