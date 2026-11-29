@@ -20,9 +20,12 @@ export function LevelChip({ bar = false }: { bar?: boolean }) {
   return (
     <div className="flex flex-col items-center gap-1">
       {chip}
-      <div className="w-32 h-1.5 rounded-full bg-white/10 overflow-hidden" title={`${p.nextLevelXp - p.xp} XP to Level ${p.level + 1}`}>
+      <div className="w-32 h-1.5 rounded-full bg-white/10 overflow-hidden">
         <div className="h-full rounded-full bg-amber-400" style={{ width: `${levelFraction(p) * 100}%` }} />
       </div>
+      <p className="text-xs font-bold text-amber-200/80">
+        {Math.max(0, p.nextLevelXp - p.xp).toLocaleString()} XP to Level {p.level + 1}
+      </p>
     </div>
   );
 }
