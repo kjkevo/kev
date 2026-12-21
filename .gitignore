@@ -39,3 +39,7 @@ prisma/dev.db-shm
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# reels-agent results (personal analysis, not code)
+reels-output/
+__pycache__/
