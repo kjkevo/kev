@@ -44,7 +44,12 @@ a confidence (high / medium / low):
 - **Story**: background, turning point, credibility and beliefs, only as stated by them.
 - **What already works**: their own top outliers and why.
 
-If transcripts are missing, say that voice and story rest on captions only.
+**Reels with no speech:** transcripts of music-only reels come back as short nonsense, often in random
+languages. Ignore them and watch the video: run the reels actor with `includeDownloadedVideo`, download
+`downloadedVideo`, and make a frame sheet with ffmpeg (`fps=1/2,scale=270:-1,tile=6x3`). Quote the on-screen text.
+
+If neither speech nor frames are available, say that voice and story rest on captions only.
+Several handles: check whether they are one brand or separate ones, and ask how to split the 30 ideas.
 **Checkpoint:** show this to the user and get corrections before paying for step 2.
 A wrong niche ruins everything after it.
 
@@ -57,7 +62,10 @@ Fetch profiles for the plausible ones, then keep 10 who: share the niche AND aud
 individuals (not repost pages), and post reels regularly. Include 2-3 smaller ones
 with big outliers, as their reach comes from the idea and not the following.
 
-    T fetch reels <h1> ... <h10> --limit 40 --transcript --out niche-reels.json
+    T fetch reels <h1> ... <h10> --limit 40 --out niche-reels.json
+
+Transcripts and downloads are paid extras per reel. Fetch without them, then get them only for the viral videos.
+
     T rank niche-reels.json --out ranked.json
 
 `rank` marks a video viral when plays >= 5x that creator's median and >= 100k plays.
