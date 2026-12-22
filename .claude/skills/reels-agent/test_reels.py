@@ -47,8 +47,9 @@ class T(unittest.TestCase):
         self.assertEqual(reels.problems(an, ranked), [])
         t = reels.tally(ranked, {v["id"]: {"subtopic": "s0", "format": "<f0>"} for v in ranked})
         page = reels.render(an, ranked, t)
-        self.assertEqual(page.count("<details>"), 30)
-        self.assertNotIn("<script>", page)
+        self.assertEqual(page.count("<details "), 30)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertEqual(page.count("<script>"), 1)  # only our own
         for change, expect in [
             (lambda i: i.pop(), "no idea for"),
             (lambda i: i[1].update(hook=i[0]["hook"]), "same hook"),

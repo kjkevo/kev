@@ -138,10 +138,13 @@ def cmd_import(a):
     save(normalize_all(rows), a.out)
 
 
-def rank(videos, mult, floor):
+def rank(videos, mult, floor, min_videos=1):
     by = defaultdict(list)
     for v in videos:
         by[v["username"]].append(v)
+    # Collab posts come back under the partner's name. With a handful of videos there is no "normal".
+    by = {u: vs for u, vs in by.items() if len(vs) >= min_videos}
+    videos = [v for vs in by.values() for v in vs]
     for vs in by.values():
         # Pinned posts are hand-picked hits, so they would inflate what is "normal".
         base = [v["plays"] for v in vs if not v["pinned"]] or [v["plays"] for v in vs]
@@ -154,7 +157,7 @@ def rank(videos, mult, floor):
 
 
 def cmd_rank(a):
-    vs = rank(load(a.file), a.mult, a.floor)
+    vs = rank(load(a.file), a.mult, a.floor, a.min_videos)
     print(f"{sum(v['viral'] for v in vs)} viral of {len(vs)} (>= {a.mult}x median and >= {a.floor:,} plays)")
     for v in vs[:25]:
         print(f"{v['plays']:>12,} {v['outlier']:>6}x @{v['username']} {v['url']} {v['caption'][:60]!r}")
@@ -197,6 +200,11 @@ def cmd_tally(a):
     save(t, a.out)
 
 
+def brands(an):
+    """One account, or several brands that share the 30 ideas."""
+    return an.get("brands") or [{"name": "Your brand", "handle": an["handle"], "profile": an["profile"]}]
+
+
 def problems(an, ranked):
     p = []
     subs, fmts = an["subtopics"], an["formats"]
@@ -223,18 +231,27 @@ def problems(an, ranked):
             p += [f"idea {n}: hook is copied from {u}" for c, u in captions if f" {full} " in f" {c} "][:1]
         if i.get("inspired_by") not in urls:
             p.append(f"idea {n}: inspired_by is not a fetched video")
-    p += [f"profile has no {k}" for k in PARTS if not an["profile"].get(k, {}).get("summary")]
+    for b in brands(an):
+        p += [f"{b['name']} profile has no {k}" for k in PARTS if not b["profile"].get(k, {}).get("summary")]
+    if an.get("brands"):
+        names = {b["name"] for b in an["brands"]}
+        p += [f"idea {n} has an unknown brand" for n, i in enumerate(an["ideas"], 1) if i.get("brand") not in names]
     return p
 
 
-CSS = """:root{--bg:#fbfaf7;--fg:#1d1b18;--mut:#6b665d;--line:#dfdbd2;--acc:#b3401f;--card:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#171614;--fg:#eeebe4;--mut:#a49e93;--line:#37342f;--acc:#f0835f;--card:#201e1b}}
-*{box-sizing:border-box}body{margin:0 auto;max-width:960px;padding:32px 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
-h1{font-size:32px;line-height:1.2;margin:0 0 8px}h2{margin:48px 0 12px;padding-top:16px;border-top:2px solid var(--fg)}h3{margin:28px 0 8px}
+CSS = """:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--fg:light-dark(#06222e,#e6f5fa);--mut:light-dark(#3d5a66,#9dbccb);--line:light-dark(#a9cad6,#24485a);--acc:light-dark(#b8004f,#ff7fb0);--card:light-dark(#fff,#0c3141)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0 auto;max-width:1000px;padding:40px 16px;background:var(--bg);color:var(--fg);font:16px/1.55 Inter,system-ui,sans-serif}
+h1,h2,h3,summary b{font-family:'Space Grotesk',Inter,system-ui,sans-serif;font-weight:500;line-height:1.15}
+h1{font-size:clamp(32px,6vw,52px);margin:0 0 12px}h2{font-size:28px;margin:56px 0 12px}h3{font-size:20px;margin:28px 0 8px}
 a{color:var(--acc);overflow-wrap:anywhere}.m{color:var(--mut);font-size:14px}.s{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
 td,th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}.n{text-align:right;font-variant-numeric:tabular-nums}
-details{background:var(--card);border:1px solid var(--line);border-radius:6px;margin:8px 0;padding:12px 16px}summary{cursor:pointer}
-summary b{font-size:18px}dt{font-weight:600;margin-top:8px}dd{margin:0}"""
+details{background:var(--card);border-radius:8px;margin:8px 0;padding:14px 16px}summary{cursor:pointer}
+summary b{font-size:19px}dt{font-weight:600;margin-top:10px}dd{margin:0}ol{margin:0;padding-left:20px}
+nav{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 16px;border:1px solid var(--fg);border-radius:22px;background:none;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:var(--fg);color:var(--bg)}:focus-visible{outline:3px solid var(--acc);outline-offset:2px}"""
+FILTER = """<script>{const bs=[...document.querySelectorAll('nav button')];bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));
+document.querySelectorAll('details').forEach(d=>d.hidden=b.value!==''&&d.dataset.b!==b.value)})}</script>"""
 
 
 def render(an, ranked, t):
@@ -244,23 +261,25 @@ def render(an, ranked, t):
         ths = "".join(f"<th{' class=n' if h[0] == '#' else ''}>{e(h.lstrip('#'))}</th>" for h in head)
         trs = "".join("<tr>" + "".join(f"<td{' class=n' if h[0] == '#' else ''}>{c}</td>" for h, c in zip(head, r)) + "</tr>" for r in rows)
         return f"<div class=s><table><tr>{ths}</tr>{trs}</table></div>"
+    who = an["handle"] if an.get("brands") else "@" + an["handle"]
     o = [f"<!DOCTYPE html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-         f"<title>30 reel ideas for @{e(an['handle'])}</title><style>{CSS}</style>",
-         f"<h1>30 reel ideas for @{e(an['handle'])}</h1><p class=m>Based on {t['videos']} videos from "
-         f"{len({v['username'] for v in ranked})} creators. {t['overall_rate']:.0%} of them went viral.</p><h2>Your brand</h2>"]
-    for k in PARTS:
-        x = an["profile"][k]
-        o.append(f"<h3>{k.title()}</h3><p>{e(x['summary'])}</p><ul class=m>"
-                 + "".join(f"<li>{e(q)}</li>" for q in x.get("evidence", []))
-                 + f"</ul><p class=m>Confidence: {e(x.get('confidence', 'not stated'))}</p>")
+         f"<title>30 reel ideas for {e(who)}</title>"
+         "<meta name='claude:search' content='A plan of 30 short video ideas with hooks, shots and calls to action, plus the viral videos, subtopics and formats behind them.'>"
+         "<link rel=stylesheet href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap'>"
+         f"<style>{CSS}</style>",
+         f"<h1>30 reel ideas for {e(who)}</h1><p class=m>Based on {t['videos']} videos from "
+         f"{len({v['username'] for v in ranked})} creators. {t['overall_rate']:.0%} of them went viral.</p>"]
     o.append("<h2>30 video ideas</h2>")
+    if an.get("brands"):
+        o.append("<nav aria-label='Show ideas for'><button value='' aria-pressed=true>All</button>" + "".join(
+            f"<button value=\"{e(b['name'])}\" aria-pressed=false>{e(b['name'])}</button>" for b in an["brands"]) + "</nav>")
     n = 0
     for s in an["subtopics"]:
         o.append(f"<h3>{e(s)}</h3>")
         for f in an["formats"]:
             n += 1
             i = next(x for x in an["ideas"] if (x["subtopic"], x["format"]) == (s, f))
-            o.append(f"<details><summary><span class=m>{n}. {e(f)}</span><br><b>{e(i['hook'])}</b></summary><dl>"
+            o.append(f"<details data-b=\"{e(i.get('brand', ''))}\"><summary><span class=m>{n}. {e(' · '.join(filter(None, [i.get('brand'), f])))}</span><br><b>{e(i['hook'])}</b></summary><dl>"
                      f"<dt>On screen</dt><dd>{e(i['on_screen'])}</dd><dt>Idea</dt><dd>{e(i['idea'])}</dd>"
                      f"<dt>Shots</dt><dd><ol>{''.join(f'<li>{e(b)}</li>' for b in i['beats'])}</ol></dd>"
                      f"<dt>Call to action</dt><dd>{e(i['cta'])}</dd><dt>Why it should work</dt><dd>{e(i['why'])} "
@@ -274,9 +293,16 @@ def render(an, ranked, t):
                       f"{c['followers']:,}" if c.get("followers") else "unknown", e(c.get("why"))] for c in an["creators"]])
              + "<h2>Their viral videos</h2>" + table(["Video", "Creator", "#Plays", "#Times their median"],
                 [[link(v["url"], (v["caption"] or v["transcript"] or "Untitled")[:90]), "@" + e(v["username"]), f"{v['plays']:,}", f"{v['outlier']}x"] for v in ranked if v["viral"]]))
+    for b in brands(an):
+        o.append(f"<h2>{e(b['name'])} <span class=m>@{e(b['handle'])}</span></h2>")
+        for k in PARTS:
+            x = b["profile"][k]
+            o.append(f"<h3>{k.title()}</h3><p>{e(x['summary'])}</p><ul class=m>"
+                     + "".join(f"<li>{e(q)}</li>" for q in x.get("evidence", []))
+                     + f"</ul><p class=m>Confidence: {e(x.get('confidence', 'not stated'))}</p>")
     if an.get("notes"):
         o.append("<h2>Limits of this data</h2><ul>" + "".join(f"<li>{e(x)}</li>" for x in an["notes"]) + "</ul>")
-    return "\n".join(o) + "</html>"
+    return "\n".join(o) + FILTER + "</html>"
 
 
 def cmd_report(a):
@@ -305,6 +331,7 @@ def main():
     add("import", cmd_import, "file")
     s = add("rank", cmd_rank, "file")
     s.add_argument("--mult", type=float, default=5); s.add_argument("--floor", type=int, default=100_000)
+    s.add_argument("--min-videos", type=int, default=1, help="drop creators with fewer videos (use 8 for the niche)")
     add("tally", cmd_tally, "ranked", "labels")
     add("report", cmd_report, "analysis", "ranked", "tally")
     a = ap.parse_args(); a.fn(a)

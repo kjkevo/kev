@@ -66,7 +66,7 @@ with big outliers, as their reach comes from the idea and not the following.
 
 Transcripts and downloads are paid extras per reel. Fetch without them, then get them only for the viral videos.
 
-    T rank niche-reels.json --out ranked.json
+    T rank niche-reels.json --min-videos 8 --out ranked.json
 
 `rank` marks a video viral when plays >= 5x that creator's median and >= 100k plays.
 In a tiny niche, where fewer than 30 videos qualify, lower `--mult` or `--floor` and report what you used.
@@ -111,6 +111,8 @@ Write `analysis.json`:
      "ideas": [{"subtopic": "", "format": "", "hook": "", "on_screen": "", "idea": "",
        "beats": [""], "cta": "", "why": "", "inspired_by": ""}],
      "notes": ["limits of the data"]}
+
+Several brands: replace `profile` with `"brands": [{"name", "handle", "profile"}]` and give every idea a `brand`.
 
     T report analysis.json ranked.json tally.json --out report.html
 
